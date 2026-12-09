@@ -8,9 +8,14 @@
             <h1><i class="fas fa-lock" style="color: #ff3b30; margin-right: 10px;"></i>Corte de Turno</h1>
             <p>Arqueo de efectivo físico y cierre de caja.</p>
         </div>
-        <button class="glass-btn secondary" onclick="window.location.href='caja.php'">
-            <i class="fas fa-arrow-left"></i> Volver a Caja
-        </button>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="glass-btn info" onclick="imprimirAperturaManual()">
+                <i class="fas fa-cash-register"></i> Abrir Cajón
+            </button>
+            <button class="glass-btn secondary" onclick="window.location.href='caja.php'">
+                <i class="fas fa-arrow-left"></i> Volver a Caja
+            </button>
+        </div>
     </div>
 
     <!-- VISTA 1: ABRIR CAJA (Se muestra si está CERRADA) -->
@@ -145,6 +150,9 @@
         </div>
     </div>
 </div>
+
+<!-- CONTENEDOR INVISIBLE EN PANTALLA, VISIBLE SOLO AL IMPRIMIR -->
+<div id="ticket-impresion"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <script src="/local3M/js/cierre_caja.js?v=<?php echo time(); ?>"></script>

@@ -1,10 +1,8 @@
 document.addEventListener('DOMContentLoaded', () => {
     verificarEstado();
 
-    // Eventos para el contador de billetes/monedas
     document.querySelectorAll('.den-input').forEach(input => {
         input.addEventListener('input', calcularSumaDinero);
-        // Autoseleccionar todo el texto al dar clic para escribir rápido
         input.addEventListener('focus', function() { this.select(); });
     });
 });
@@ -12,6 +10,14 @@ document.addEventListener('DOMContentLoaded', () => {
 let saldoTeoricoGlobal = 0;
 let idCierreActivo = '';
 let totalArqueo = 0;
+
+let datosTurnoActual = {
+    inicial: 0,
+    ingresos: 0,
+    egresos: 0,
+    teorico: 0,
+    estado: 'CERRADA'
+};
 
 // 1. Verificar Estado
 async function verificarEstado() {
@@ -34,15 +40,21 @@ async function verificarEstado() {
 function mostrarVistaCerrada(fondo) {
     document.getElementById('vista_cierre').style.display = 'none';
     document.getElementById('vista_abrir').style.display = 'block';
-    
     document.getElementById('saldo_inicial').value = parseFloat(fondo).toFixed(2);
+
+    datosTurnoActual = {
+        inicial: parseFloat(fondo) || 0,
+        ingresos: 0,
+        egresos: 0,
+        teorico: parseFloat(fondo) || 0,
+        estado: 'CERRADA'
+    };
 }
 
 function mostrarVistaAbierta(datos) {
     document.getElementById('vista_abrir').style.display = 'none';
     document.getElementById('vista_cierre').style.display = 'grid';
 
-    // Llenar datos sistema (Respetando el filtrado de tu PHP)
     document.getElementById('lbl_inicial').textContent = formatoDinero(datos.saldo_inicial);
     document.getElementById('lbl_ingresos').textContent = '+' + formatoDinero(datos.ingresos);
     document.getElementById('lbl_egresos').textContent = '-' + formatoDinero(datos.egresos);
@@ -51,11 +63,39 @@ function mostrarVistaAbierta(datos) {
     saldoTeoricoGlobal = parseFloat(datos.saldo_teorico);
     idCierreActivo = datos.id;
 
-    // Limpiar campos
+    datosTurnoActual = {
+        inicial: parseFloat(datos.saldo_inicial) || 0,
+        ingresos: parseFloat(datos.ingresos) || 0,
+        egresos: parseFloat(datos.egresos) || 0,
+        teorico: parseFloat(datos.saldo_teorico) || 0,
+        estado: 'ABIERTA'
+    };
+
     document.getElementById('saldo_real').value = '';
     document.getElementById('fondo_sig').value = '';
     document.getElementById('notas').value = '';
     calcularCierre();
+}
+
+// ==========================================
+// BOTÓN MANUAL: ABRIR CAJÓN E IMPRIMIR LO QUE DEBE HABER
+// ==========================================
+function imprimirAperturaManual() {
+    const fecha = new Date().toLocaleString('es-MX');
+    const montoDebeHaber = datosTurnoActual.estado === 'ABIERTA' 
+        ? datosTurnoActual.teorico 
+        : datosTurnoActual.inicial;
+
+    const html = `
+        <div class="t-center t-bold">APERTURA DE CAJA</div>
+        <div class="t-center">${fecha}</div>
+        <div class="t-line"></div>
+        <div class="t-row"><span>Estado:</span><span>${datosTurnoActual.estado}</span></div>
+        <div class="t-row t-bold"><span>DEBE HABER:</span><span>${formatoDinero(montoDebeHaber)}</span></div>
+        <div class="t-line"></div>
+        <div class="t-center" style="font-size:10px;">Comprobante de apertura de cajón</div>
+    `;
+    imprimirTicketAislado(html);
 }
 
 // 2. Abrir Caja
@@ -76,8 +116,20 @@ async function abrirCaja() {
         const json = await res.json();
 
         if (json.success) {
-            Swal.fire({icon:'success', title:'Turno Iniciado', timer:1500, showConfirmButton:false});
-            verificarEstado();
+            const fecha = new Date().toLocaleString('es-MX');
+            const html = `
+                <div class="t-center t-bold">INICIO DE TURNO</div>
+                <div class="t-center">${fecha}</div>
+                <div class="t-line"></div>
+                <div class="t-row t-bold"><span>FONDO INICIAL:</span><span>${formatoDinero(inicial)}</span></div>
+                <div class="t-row t-bold"><span>DEBE HABER:</span><span>${formatoDinero(inicial)}</span></div>
+                <div class="t-line"></div>
+            `;
+            
+            imprimirTicketAislado(html, () => {
+                Swal.fire({icon:'success', title:'Turno Iniciado', timer:1500, showConfirmButton:false});
+                verificarEstado();
+            });
         } else {
             Swal.fire('Error', json.error, 'error');
         }
@@ -108,13 +160,13 @@ window.limpiarContador = function() {
 window.aplicarConteo = function() {
     if(totalArqueo >= 0) {
         document.getElementById('saldo_real').value = totalArqueo.toFixed(2);
-        calcularCierre(); // Actualizamos colores y retiro en vivo
+        calcularCierre();
         cerrarModalContador();
     }
 };
 
 // ==========================================
-// 4. CÁLCULO DE DIFERENCIAS (SOBRANTES/FALTANTES)
+// 4. CÁLCULO DE DIFERENCIAS
 // ==========================================
 window.calcularCierre = function() {
     const real = parseFloat(document.getElementById('saldo_real').value) || 0;
@@ -129,7 +181,6 @@ window.calcularCierre = function() {
 
     elDif.innerText = (diferencia >= 0 ? '+' : '') + formatoDinero(diferencia);
     
-    // Pintamos de colores si hay faltante o sobrante
     if (diferencia > 0) {
         elDif.style.color = '#34c759'; 
         cajaDif.style.background = 'rgba(52, 199, 89, 0.1)';
@@ -163,7 +214,6 @@ async function cerrarCaja() {
 
     const diferencia = parseFloat(real) - saldoTeoricoGlobal;
 
-    // Tu regla de negocio: Si hay diferencia, obligar a poner nota
     if (diferencia !== 0 && notas === '') {
         Swal.fire('Diferencia Detectada', 'Tienes un faltante/sobrante. Es obligatorio escribir una Nota explicando la razón.', 'error');
         document.getElementById('notas').focus();
@@ -183,7 +233,19 @@ async function cerrarCaja() {
 
     if (!confirm.isConfirmed) return;
 
-    Swal.fire({title: 'Procesando...', didOpen: () => Swal.showLoading()});
+    const datosTicket = {
+        inicial: datosTurnoActual.inicial,
+        ingresos: datosTurnoActual.ingresos,
+        egresos: datosTurnoActual.egresos,
+        teorico: saldoTeoricoGlobal,
+        real: parseFloat(real),
+        fondo: parseFloat(fondo),
+        retiro: retiro,
+        diferencia: diferencia,
+        notas: notas
+    };
+
+    Swal.fire({title: 'Procesando...', allowOutsideClick: false, didOpen: () => Swal.showLoading()});
 
     const formData = new FormData();
     formData.append('action', 'cerrar');
@@ -197,14 +259,107 @@ async function cerrarCaja() {
         const json = await res.json();
 
         if (json.success) {
-            Swal.fire({icon:'success', title:'Turno Cerrado', text:'Mandando comprobante...', timer:2000, showConfirmButton:false})
-            .then(() => {
-                window.location.href = 'caja.php';
+            Swal.close();
+
+            let estadoCuadre = 'CONCORDÓ EXACTO';
+            if (datosTicket.diferencia > 0) estadoCuadre = `SOBRANTE (+${formatoDinero(datosTicket.diferencia)})`;
+            if (datosTicket.diferencia < 0) estadoCuadre = `FALTANTE (${formatoDinero(datosTicket.diferencia)})`;
+
+            const fecha = new Date().toLocaleString('es-MX');
+            const htmlCierre = `
+                <div class="t-center t-bold">CORTE DE TURNO</div>
+                <div class="t-center">${fecha}</div>
+                <div class="t-line"></div>
+                <div class="t-row"><span>Fondo Inicial:</span><span>${formatoDinero(datosTicket.inicial)}</span></div>
+                <div class="t-row"><span>(+) Entradas:</span><span>${formatoDinero(datosTicket.ingresos)}</span></div>
+                <div class="t-row"><span>(-) Salidas:</span><span>${formatoDinero(datosTicket.egresos)}</span></div>
+                <div class="t-line"></div>
+                <div class="t-row t-bold"><span>DEBIO HABER:</span><span>${formatoDinero(datosTicket.teorico)}</span></div>
+                <div class="t-row t-bold"><span>HUBO EN CAJA:</span><span>${formatoDinero(datosTicket.real)}</span></div>
+                <div class="t-line"></div>
+                <div class="t-center t-bold">${estadoCuadre}</div>
+                <div class="t-line"></div>
+                <div class="t-row"><span>Fondo sig. turno:</span><span>${formatoDinero(datosTicket.fondo)}</span></div>
+                <div class="t-row"><span>Retiro ganancia:</span><span>${formatoDinero(datosTicket.retiro)}</span></div>
+                ${datosTicket.notas ? `<div class="t-line"></div><div>Nota: ${datosTicket.notas}</div>` : ''}
+            `;
+
+            imprimirTicketAislado(htmlCierre, () => {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Turno Cerrado',
+                    text: 'Comprobante impreso',
+                    timer: 1500,
+                    showConfirmButton: false
+                }).then(() => {
+                    window.location.href = 'caja.php';
+                });
             });
+
         } else {
             Swal.fire('Error', json.error, 'error');
         }
-    } catch (e) { Swal.fire('Error', 'Fallo de red', 'error'); }
+    } catch (e) { 
+        Swal.fire('Error', 'Fallo de red', 'error'); 
+    }
+}
+
+// ==========================================
+// MOTOR DE IMPRESIÓN AISLADO (IFRAME)
+// ==========================================
+function imprimirTicketAislado(contenidoHtml, callback = null) {
+    // Eliminamos iframe previo si existe
+    const viejo = document.getElementById('iframe-ticket-pos');
+    if (viejo) viejo.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'iframe-ticket-pos';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                @page { margin: 0; }
+                body {
+                    font-family: 'Courier New', Courier, monospace;
+                    font-size: 12px;
+                    color: #000;
+                    background: #fff;
+                    width: 72mm;
+                    margin: 0;
+                    padding: 4mm;
+                }
+                .t-center { text-align: center; }
+                .t-bold { font-weight: bold; }
+                .t-line { border-top: 1px dashed #000; margin: 6px 0; }
+                .t-row { display: flex; justify-content: space-between; margin: 3px 0; }
+            </style>
+        </head>
+        <body>
+            ${contenidoHtml}
+        </body>
+        </html>
+    `);
+    doc.close();
+
+    // Esperar a que el iframe cargue el contenido antes de imprimir
+    iframe.onload = function() {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        if (callback) {
+            setTimeout(callback, 500);
+        }
+    };
 }
 
 function formatoDinero(amount) {

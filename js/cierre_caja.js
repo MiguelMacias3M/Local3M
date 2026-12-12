@@ -74,6 +74,7 @@ function mostrarVistaAbierta(datos) {
     document.getElementById('saldo_real').value = '';
     document.getElementById('fondo_sig').value = '';
     document.getElementById('notas').value = '';
+    limpiarContador();
     calcularCierre();
 }
 
@@ -165,6 +166,26 @@ window.aplicarConteo = function() {
     }
 };
 
+// Recopila el desglose de billetes/monedas que tengan cantidad > 0
+function obtenerDesgloseBilletes() {
+    const desglose = [];
+    document.querySelectorAll('.den-input').forEach(input => {
+        const cantidad = parseInt(input.value) || 0;
+        if (cantidad > 0) {
+            const valor = parseFloat(input.getAttribute('data-val'));
+            const etiqueta = input.previousElementSibling.textContent.trim(); // Ej: "$500", "50¢"
+            const esBillete = input.closest('.denominacion-col').querySelector('h4').textContent.includes('BILLETES');
+            desglose.push({
+                tipo: esBillete ? 'Billete' : 'Moneda',
+                etiqueta: etiqueta,
+                cantidad: cantidad,
+                subtotal: valor * cantidad
+            });
+        }
+    });
+    return desglose;
+}
+
 // ==========================================
 // 4. CÁLCULO DE DIFERENCIAS
 // ==========================================
@@ -242,7 +263,8 @@ async function cerrarCaja() {
         fondo: parseFloat(fondo),
         retiro: retiro,
         diferencia: diferencia,
-        notas: notas
+        notas: notas,
+        desglose: obtenerDesgloseBilletes()
     };
 
     Swal.fire({title: 'Procesando...', allowOutsideClick: false, didOpen: () => Swal.showLoading()});
@@ -265,6 +287,19 @@ async function cerrarCaja() {
             if (datosTicket.diferencia > 0) estadoCuadre = `SOBRANTE (+${formatoDinero(datosTicket.diferencia)})`;
             if (datosTicket.diferencia < 0) estadoCuadre = `FALTANTE (${formatoDinero(datosTicket.diferencia)})`;
 
+            // Construir sección de billetes y monedas contados (si se usó el contador)
+            let htmlDesglose = '';
+            if (datosTicket.desglose.length > 0) {
+                const filas = datosTicket.desglose.map(d => 
+                    `<div class="t-row"><span>${d.cantidad} x ${d.etiqueta} (${d.tipo === 'Billete' ? 'Bill' : 'Mon'})</span><span>${formatoDinero(d.subtotal)}</span></div>`
+                ).join('');
+                htmlDesglose = `
+                    <div class="t-line"></div>
+                    <div class="t-center t-bold">DESGLOSE DE EFECTIVO</div>
+                    ${filas}
+                `;
+            }
+
             const fecha = new Date().toLocaleString('es-MX');
             const htmlCierre = `
                 <div class="t-center t-bold">CORTE DE TURNO</div>
@@ -276,6 +311,7 @@ async function cerrarCaja() {
                 <div class="t-line"></div>
                 <div class="t-row t-bold"><span>DEBIO HABER:</span><span>${formatoDinero(datosTicket.teorico)}</span></div>
                 <div class="t-row t-bold"><span>HUBO EN CAJA:</span><span>${formatoDinero(datosTicket.real)}</span></div>
+                ${htmlDesglose}
                 <div class="t-line"></div>
                 <div class="t-center t-bold">${estadoCuadre}</div>
                 <div class="t-line"></div>
@@ -308,7 +344,6 @@ async function cerrarCaja() {
 // MOTOR DE IMPRESIÓN AISLADO (IFRAME)
 // ==========================================
 function imprimirTicketAislado(contenidoHtml, callback = null) {
-    // Eliminamos iframe previo si existe
     const viejo = document.getElementById('iframe-ticket-pos');
     if (viejo) viejo.remove();
 
@@ -352,7 +387,6 @@ function imprimirTicketAislado(contenidoHtml, callback = null) {
     `);
     doc.close();
 
-    // Esperar a que el iframe cargue el contenido antes de imprimir
     iframe.onload = function() {
         iframe.contentWindow.focus();
         iframe.contentWindow.print();

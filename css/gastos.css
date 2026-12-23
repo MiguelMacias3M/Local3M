@@ -124,10 +124,67 @@ body {
 .glass-table tbody tr:hover { background: rgba(0, 122, 255, 0.02); }
 
 /* Formularios y Modales */
-.glass-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); z-index: 999999; display: none; justify-content: center; align-items: center; padding: 15px; box-sizing: border-box; }
-.glass-modal-content { background: rgba(255, 255, 255, 0.96); border: 1px solid rgba(255, 255, 255, 0.9); width: 100%; border-radius: 26px; box-shadow: 0 30px 70px rgba(0, 0, 0, 0.25); padding: 25px 30px; animation: modalPopUp 0.35s ease; box-sizing: border-box; }
-.modal-header-wrap { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.close-modal-btn { width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(0,0,0,0.04); color: #86868b; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.glass-modal-overlay {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh; /* Se adapta bien en móviles cuando aparece la barra del navegador */
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+    z-index: 999999;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    padding: 15px;
+    box-sizing: border-box;
+    overflow-y: auto;
+}
+
+.glass-modal-content {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    width: 100%;
+    max-height: 90dvh; /* Nunca se sale de la pantalla */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 26px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.25);
+    padding: 25px 30px;
+    animation: modalPopUp 0.35s ease;
+    box-sizing: border-box;
+}
+
+.modal-header-wrap {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    flex-shrink: 0; /* El título no se encoge */
+}
+
+/* El formulario hace scroll internamente */
+#formGasto {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+}
+
+.close-modal-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,0.04);
+    color: #86868b;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 
 .form-group { margin-bottom: 16px; }
 .glass-label { display: block; font-size: 12px; font-weight: 600; color: #86868b; margin-bottom: 6px; text-transform: uppercase; }
@@ -138,10 +195,25 @@ body {
 
 .glass-date-input { border: none; background: transparent; font-family: 'Poppins', sans-serif; font-size: 14px; font-weight: 600; color: #1d1d1f; outline: none; cursor: pointer; width: 100%; }
 
-.modal-action-footer { display: flex; gap: 12px; margin-top: 25px; border-top: 1px solid rgba(0,0,0,0.06); padding-top: 20px; }
+/* Pie del modal fijo abajo para que Guardar siempre sea visible */
+.modal-action-footer {
+    display: flex;
+    gap: 12px;
+    margin-top: 15px;
+    border-top: 1px solid rgba(0,0,0,0.06);
+    padding-top: 15px;
+    padding-bottom: 5px;
+    background: rgba(255, 255, 255, 0.96);
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex-shrink: 0;
+}
+
 .action-trigger-btn { flex: 1; height: 48px; border-radius: 14px; font-weight: 700; font-size: 15px; border: none; cursor: pointer; transition: 0.2s; }
 .cancel-trigger { background: #e5e5ea; color: #1d1d1f; }
 .commit-trigger { background: #007aff; color: white; }
+
 
 @keyframes slideDownSmooth { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes modalPopUp { from { opacity: 0; transform: scale(0.92) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
@@ -186,3 +258,19 @@ body {
     .glass-table td[data-label="Descripción"] { flex-direction: column; align-items: flex-start; text-align: left; }
     .glass-table td[data-label="Descripción"]::before { margin-bottom: 5px; }
 }
+
+.glass-modal-overlay {
+        padding: 10px;
+        align-items: center;
+    }
+
+    .glass-modal-content {
+        padding: 18px 16px;
+        max-height: 92dvh;
+        border-radius: 22px;
+    }
+
+    .modal-action-footer {
+        flex-direction: row;
+        gap: 10px;
+    }
